@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>리더보드</title>
+    <style>
+       
+        body { font-family: 'Pretendard', sans-serif; background: #f0f2f5; display: flex; flex-direction: column; align-items: center; margin: 0; padding: 20px; }
+        .container { width: 100%; max-width: 500px; background: white; padding: 30px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); margin-top: 20px; }
+        h1 { text-align: center; color: #1a73e8; margin-bottom: 30px; }
+        table { width: 100%; border-collapse: collapse; }
+        th { border-bottom: 2px solid #eee; padding: 10px; color: #666; font-size: 0.9em; }
+        td { padding: 15px 10px; text-align: center; border-bottom: 1px solid #f9f9f9; font-size: 1.1em; }
+        
+        
+        tr:nth-child(1) td { font-weight: bold; color: #ff9800; font-size: 1.4em; } 
+        tr:nth-child(2) td { color: #9e9e9e; }
+        tr:nth-child(3) td { color: #8d6e63; }
+        
+        
+        #admin-panel { position: fixed; bottom: 20px; right: 20px; background: #333; color: white; padding: 15px; border-radius: 12px; font-size: 13px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        input { padding: 8px; border-radius: 5px; border: 1px solid #ddd; margin-bottom: 8px; width: 140px; display: block; color: #333; }
+        button { cursor: pointer; padding: 10px; background: #1a73e8; color: white; border: none; border-radius: 5px; width: 100%; font-weight: bold; margin-top: 5px; }
+        button:hover { background: #1557b0; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>리더보드</h1>
+        <table>
+            <thead>
+                <tr>
+                    <th>순위</th>
+                    <th>이름</th>
+                    <th>점수</th>
+                </tr>
+            </thead>
+            <tbody id="leaderboard-body">
+                <tr><td colspan="3">데이터를 불러오는 중...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div id="admin-panel">
+        <div id="login-area">
+            <input type="password" id="admin-pw" placeholder="비밀번호 입력">
+            <button onclick="checkLogin()">관리자 로그인</button>
+        </div>
+        <div id="edit-area" class="hidden">
+            <strong>점수 기록/삭제</strong>
+            <input type="text" id="user-name" placeholder="선수 이름">
+            <input type="number" id="user-score" placeholder="점수 (0은 삭제)">
+            <button onclick="updateScore()" style="background: #34a853;">저장하기</button>
+            <button onclick="logout()" style="background: #ea4335;">로그아웃</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCspOzDXgBRsTjJUiV6CXxfklNPeXl4xiI",
+            authDomain: "makerslab-7eb59.firebaseapp.com",
+            databaseURL: "https://makerslab-7eb59-default-rtdb.firebaseio.com",
+            projectId: "makerslab-7eb59",
+            storageBucket: "makerslab-7eb59.firebasestorage.app",
+            messagingSenderId: "588423340930",
+            appId: "1:588423340930:web:a2c999555f43f91e27659b",
+            measurementId: "G-SBKGLXLDJP"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        const scoreRef = ref(db, 'scores/');
+        onValue(scoreRef, (snapshot) => {
+            const data = snapshot.val();
+            const leaderboardBody = document.getElementById('leaderboard-body');
+            leaderboardBody.innerHTML = "";
+
+            if (data) {
+                const sortedList = Object.keys(data).map(key => ({
+                    name: key,
+                    score: data[key]
+                })).sort((a, b) => b.score - a.score);
+
+                sortedList.forEach((item, index) => {
+                    leaderboardBody.innerHTML += `
+                        <tr>
+                            <td>${index + 1}위</td>
+                            <td>${item.name}</td>
+                            <td>${item.score}점</td>
+                        </tr>`;
+                });
+            } else {
+                leaderboardBody.innerHTML = "<tr><td colspan='3'>현재 등록된 기록이 없습니다.</td></tr>";
+            }
+        });
+        
+        window.updateScore = function() {
+            const name = document.getElementById('user-name').value.trim();
+            const scoreInput = document.getElementById('user-score').value;
+            const score = parseInt(scoreInput);
+            
+            if(name && !isNaN(score)) {
+                const finalValue = (score <= 0) ? null : score;
+                
+                set(ref(db, 'scores/' + name), finalValue)
+                .then(() => {
+                    if(finalValue === null) alert(`${name} 선수가 삭제되었습니다.`);
+                    else alert(`${name} 선수 점수가 반영되었습니다.`);
+                    
+                    document.getElementById('user-name').value = "";
+                    document.getElementById('user-score').value = "";
+                })
+                .catch((error) => alert("에러 발생: " + error.message));
+            } else {
+                alert("이름과 점수를 정확히 입력해주세요.");
+            }
+        };
+
+        window.checkLogin = function() {
+            const pw = document.getElementById('admin-pw').value;
+            if(pw === "1028") {
+                document.getElementById('login-area').classList.add('hidden');
+                document.getElementById('edit-area').classList.remove('hidden');
+            } else {
+                alert("비밀번호가 올바르지 않습니다.");
+            }
+        };
+
+        window.logout = function() {
+            document.getElementById('login-area').classList.remove('hidden');
+            document.getElementById('edit-area').classList.add('hidden');
+            document.getElementById('admin-pw').value = "";
+        };
+    </script>
+</body>
+</html>
